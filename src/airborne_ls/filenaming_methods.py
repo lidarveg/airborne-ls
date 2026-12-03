@@ -352,13 +352,24 @@ def filelistGroupSubset(filelist, group, numGroups):
       sublist (list): Sub-list of filelist corresponding to nominated group
     """
     numFiles = len(filelist)
+    # The minimum number of files per group, if all equally distributed.
     filesPerGroup = numFiles // numGroups
-    i = (group - 1) * filesPerGroup
-    if group == numGroups:
-        # The last group gets whatever remains, if list was not exactly divisible
-        j = numFiles
+    # Construct the actual number of files in each group. They will not always be equal.
+    filesEachGroup = [filesPerGroup] * numGroups
+    unallocated = numFiles - numGroups * filesPerGroup
+    # Add one unallocated to each group (up to <unallocated>)
+    for k in range(unallocated):
+        filesEachGroup[k] += 1
+
+    # Now use these counts to work out the start/end indices in filelist for the requested group.
+    # Note that the group number starts at 1, so the group index is (group - 1)
+    if group > 1:
+        i = sum(filesEachGroup[:(group - 1)])
     else:
-        j = i + filesPerGroup
+        i = 0
+    j = i + filesEachGroup[group - 1]
+
+    # Extract this sublist from the full  filelist
     sublist = filelist[i:j]
     return sublist
 
