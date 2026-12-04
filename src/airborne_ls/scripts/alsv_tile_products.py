@@ -426,25 +426,27 @@ def processOneBin(binRow, binCol, cmdargs, binSize, binnedData, easting, northin
 
             ############################
             # run FPC
-            nRows_fpc = int(np.ceil(binSize / cmdargs.fpc_pixsize))
-            nCols_fpc = int(np.ceil(binSize / cmdargs.fpc_pixsize))
-            binLeftCol_fpc = binCol * nCols_fpc
-            binTopRow_fpc = binRow * nRows_fpc
+            if len(binChunk) > 10:
+                nRows_fpc = int(np.ceil(binSize / cmdargs.fpc_pixsize))
+                nCols_fpc = int(np.ceil(binSize / cmdargs.fpc_pixsize))
+                binLeftCol_fpc = binCol * nCols_fpc
+                binTopRow_fpc = binRow * nRows_fpc
 
-            with timings.interval('flightlines'):
-                flightlines = fpc_method.check_pts_pulses(binChunk)
-            canopyThreshold = 1.7
+                with timings.interval('flightlines'):
+                    flightlines = fpc_method.check_pts_pulses(binChunk)
+                canopyThreshold = 1.7
 
-            with timings.interval('fpc'):
-                fpc = fpc_method.doFPC(binEasting, binNorthing, binChunk,
-                    flightlines, heightAboveGround, cmdargs.fpc_pixsize,
-                    binSize, cmdargs.split_fpc, canopyThreshold)
-            fpcTile[
-                binTopRow_fpc : (binTopRow_fpc + nRows_fpc),
-                binLeftCol_fpc : (binLeftCol_fpc + nCols_fpc),
-            ] = fpc
+                with timings.interval('fpc'):
+                    fpc = fpc_method.doFPC(binEasting, binNorthing, binChunk,
+                        flightlines, heightAboveGround, cmdargs.fpc_pixsize,
+                        binSize, cmdargs.split_fpc, canopyThreshold)
+                fpcTile[
+                    binTopRow_fpc : (binTopRow_fpc + nRows_fpc),
+                    binLeftCol_fpc : (binLeftCol_fpc + nCols_fpc),
+                ] = fpc
+                del flightlines
             ############################
-            del chunk, binChunk, flightlines
+            del chunk, binChunk
 
 
 def writeOutputRasters(cmdargs, epsg, outfnames, easting, northing, nullVal, infileFull,
