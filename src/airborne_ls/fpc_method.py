@@ -117,10 +117,6 @@ def doFPC(xMin, yMax, data, flightLines, heightAboveGround, fpc_size, tile_s,
         x = data["X"]
         y = data["Y"]
 
-        # Ensure no zero values in NUMBER_OF_RETURNS
-        if np.min(data["NUMBER_OF_RETURNS"]) < 1:
-            data["NUMBER_OF_RETURNS"] += 1
-
         numberOfReturns = data["NUMBER_OF_RETURNS"]
         weight = 1 / numberOfReturns.astype(np.float32)
 

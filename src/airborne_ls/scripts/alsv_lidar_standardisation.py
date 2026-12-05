@@ -230,6 +230,7 @@ def run_las_standardisation(cmdargs):
             data.header.add_crs(crsObj)
 
         checkElevationRange(data, cmdargs.minz, cmdargs.maxz)
+        checkReturnCounts(data)
 
         # Calculate northing and easting of top-left corner of input tile
         northing = int(
@@ -333,6 +334,22 @@ def checkElevationRange(data, minz, maxz):
         if nPts > 0:
             (lower, upper) = (aboveMaxPts.min(), aboveMaxPts.max())
             print(f"  {nPts} points are greater than {maxz}m (range {lower:.2f} to {upper:.2f})")
+
+
+def checkReturnCounts(data):
+    """
+    Check the validity of the return counting. Any errors here are so serious that we
+    should not proceed, so an exception is raised.
+    """
+    foundNumReturnsZero = (data.num_returns == 0).any()
+    if foundNumReturnsZero:
+        msg = "Found points with 'num_returns' equal to zero. Alert data provider to this error"
+        raise ValueError(msg)
+
+    foundReturnNumZero = (data.return_num == 0).any()
+    if foundReturnNumZero:
+        msg = "Found points with 'return_num' equal to zero. Alert data provider to this error"
+        raise ValueError(msg)
 
 
 def getEPSGfromLAS(lasfile):
