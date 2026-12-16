@@ -18,7 +18,7 @@ selected release `tar.gz` file (https://github.com/lidarveg/airborne-ls/releases
 
 ### Optional Dependencies
   * [richdem](https://richdem.readthedocs.io/). Used for hydrological flow accumulation from
-    the computed DEM. Can be installed with conda or pip.
+    the computed DEM. The original RichDEM package appears to be [in stasis](https://github.com/r-barnes/richdem/issues/90) and not updated for more recent versions of Python & GDAL, but there are two forks of it which appear to be equally usable. It can be installed with conda (which apparently installs the `richdem2` fork) or pip (under the name `py-richdem`, which installs the other fork).
 
 ## Installation with conda
 Most of the required packages can be installed using [conda](https://continuumio-docs.readthedocs-hosted.com/miniconda/), from the `conda-forge` channel. It is strongly recommended to install in a conda environment specific for this work. For example
