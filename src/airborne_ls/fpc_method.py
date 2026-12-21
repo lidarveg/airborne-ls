@@ -32,21 +32,21 @@ def fix_pulse_positions(data):
 
 def check_pts_pulses(las_data):
     """
-    Assigns flight line numbers to points based on timestamp differences.
+    Assign flight line numbers based on timestamp gaps greater than 10.
+
+    Returns:
+        np.ndarray: Flight line number for each point, starting at 0.
     """
-    nElems = len(las_data)
-    flightLines = np.zeros(nElems, dtype=np.uint8)
-    diff = las_data["TIMESTAMP"][1:] - las_data["TIMESTAMP"][:-1]
-    idx = np.argwhere(diff > 10) + 1
+    timestamps = las_data["TIMESTAMP"]
 
-    if len(idx) > 0:
-        st = 0
-        for ct, v in enumerate(idx):
-            flightLines[st : v[0]] = ct
-            st = v[0]
-        flightLines[st:] = len(idx) + 1
+    # Identify gaps between consecutive timestamps.
+    gaps = np.diff(timestamps) > 10
 
-    return flightLines
+    # Assign a new flight line after each gap.
+    flight_lines = np.zeros(len(timestamps), dtype=np.uint32)
+    flight_lines[1:] = np.cumsum(gaps)
+
+    return flight_lines
 
 
 @njit
