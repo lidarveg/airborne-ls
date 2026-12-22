@@ -125,11 +125,11 @@ def getCmdargs(inputargs):
     cmdargs = parser.parse_args(inputargs)
 
     if cmdargs.indir is not None and cmdargs.flist is not None:
-        msg = "Use either --indir or --infile, but not both"
+        msg = "Use either --indir or --flist, but not both"
         raise ValueError(msg)
 
     if cmdargs.indir is None and cmdargs.flist is None:
-        msg = "Must supply one of --indir or --infile"
+        msg = "Must supply one of --indir or --flist"
         raise ValueError(msg)
 
     if cmdargs.indir is None and cmdargs.groupMofN is not None:
