@@ -105,9 +105,6 @@ def getCmdargs(inputargs):
         help="Pixel size of the FPC layer (metres) (default=%(default)s)")
 
     # File processing options
-    parser.add_argument("--split_fpc", default=False, action=argparse.BooleanOptionalAction,
-        help=("Split flight lines for FPC calculations. This option is currently disabled, " +
-              "until we work out the wrinkles."))
     parser.add_argument("--binmargin", type=int, default=33,
         help=("Percentage of points from neighbouring bins to keep for per-bin " +
             "DEM interpolation (default=%(default)s). Smaller values will run faster, " +
@@ -135,10 +132,6 @@ def getCmdargs(inputargs):
     if cmdargs.indir is None and cmdargs.groupMofN is not None:
         msg = "Using --groupMofN requires --indir"
         raise ValueError(msg)
-
-    if cmdargs.split_fpc:
-        print("Warning: The --split_fpc option is currently disabled\n")
-        cmdargs.split_fpc = False
 
     return cmdargs
 
@@ -433,19 +426,16 @@ def processOneBin(binRow, binCol, cmdargs, binSize, binnedData, easting, northin
                 binLeftCol_fpc = binCol * nCols_fpc
                 binTopRow_fpc = binRow * nRows_fpc
 
-                with timings.interval('flightlines'):
-                    flightlines = fpc_method.check_pts_pulses(binChunk)
                 canopyThreshold = 1.7
 
                 with timings.interval('fpc'):
                     fpc = fpc_method.doFPC(binEasting, binNorthing, binChunk,
-                        flightlines, heightAboveGround, cmdargs.fpc_pixsize,
-                        binSize, cmdargs.split_fpc, canopyThreshold)
+                        heightAboveGround, cmdargs.fpc_pixsize,
+                        binSize, canopyThreshold)
                 fpcTile[
                     binTopRow_fpc : (binTopRow_fpc + nRows_fpc),
                     binLeftCol_fpc : (binLeftCol_fpc + nCols_fpc),
                 ] = fpc
-                del flightlines
             ############################
             del chunk, binChunk
 
