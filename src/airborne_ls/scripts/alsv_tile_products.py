@@ -78,8 +78,9 @@ def getCmdargs(inputargs):
     # Input and output directories
     parser.add_argument("--indir",
         help="Directory containing standardised, fully indexed LAZ files to process")
-    parser.add_argument("--infile",
-        help="Name of a single input standardised LAZ file to process")
+    parser.add_argument("--flist", nargs='+',
+                        help="Name of a single or multiple LAS/LAZ files to process"+
+                        " include path and space separated")
     parser.add_argument("--groupMofN", nargs=2, metavar=('M', 'N'), type=int,
         help=("Use only with --indir. Divide the set of tiles to be processed into N groups, " +
               "and then process only the files in the M-th group (group numbering starts at 1)." +
@@ -123,11 +124,11 @@ def getCmdargs(inputargs):
 
     cmdargs = parser.parse_args(inputargs)
 
-    if cmdargs.indir is not None and cmdargs.infile is not None:
+    if cmdargs.indir is not None and cmdargs.flist is not None:
         msg = "Use either --indir or --infile, but not both"
         raise ValueError(msg)
 
-    if cmdargs.indir is None and cmdargs.infile is None:
+    if cmdargs.indir is None and cmdargs.flist is None:
         msg = "Must supply one of --indir or --infile"
         raise ValueError(msg)
 
@@ -152,8 +153,8 @@ def run_tile_products(cmdargs):
     # Check if the supplied pixel sizes are divisible
     check_divisible([cmdargs.pixsize, cmdargs.pcntile_pixsize, cmdargs.fpc_pixsize])
 
-    if cmdargs.infile is not None:
-        infilelist = [cmdargs.infile]
+    if cmdargs.flist is not None:
+        infilelist = cmdargs.flist
     elif cmdargs.indir is not None:
         pattern = f"{cmdargs.indir}/*.laz"
         infilelist = sorted(glob.glob(pattern))
