@@ -32,21 +32,21 @@ def fix_pulse_positions(data):
 
 def check_pts_pulses(las_data):
     """
-    Assigns flight line numbers to points based on timestamp differences.
+    Assign flight line numbers based on timestamp gaps greater than 10.
+
+    Returns:
+        np.ndarray: Flight line number for each point, starting at 0.
     """
-    nElems = len(las_data)
-    flightLines = np.zeros(nElems, dtype=np.uint8)
-    diff = las_data["TIMESTAMP"][1:] - las_data["TIMESTAMP"][:-1]
-    idx = np.argwhere(diff > 10) + 1
+    timestamps = las_data["TIMESTAMP"]
 
-    if len(idx) > 0:
-        st = 0
-        for ct, v in enumerate(idx):
-            flightLines[st : v[0]] = ct
-            st = v[0]
-        flightLines[st:] = len(idx) + 1
+    # Identify gaps between consecutive timestamps.
+    gaps = np.diff(timestamps) > 10
 
-    return flightLines
+    # Assign a new flight line after each gap.
+    flight_lines = np.zeros(len(timestamps), dtype=np.uint32)
+    flight_lines[1:] = np.cumsum(gaps)
+
+    return flight_lines
 
 
 @njit
@@ -63,73 +63,38 @@ def fpcGridding(row, col, hgt, wgt, fpc, canopyThreshold):
         fpc[1, row[p], col[p]] += wgt[p]
 
 
-def doFPC(xMin, yMax, data, flightLines, heightAboveGround, fpc_size, tile_s,
-        split_fpc, canopyThreshold):
+def doFPC(xMin, yMax, data, heightAboveGround, fpc_size, tile_s,
+        canopyThreshold):
     """
     Calculates FPC as the proportion of weighted returns above the canopy threshold.
-    FPC is calculated separately for different flight lines and combined using the mean.
     All returns from each pulse are located in the pixel of the first return.
 
     Some datasets have very high point densities at the edge of scans as the mirror
-    changes direction and slows down. No perfect solution as yet.
+    changes direction and slows down. No perfect solution as yet. Splitting tiles
+    into flightlines and averaging FPC at the pixel scale might be an improvement
+    but difficult to implement. Especially for large datasets + archives.
     """
     data = fix_pulse_positions(data)
     nRows = int(np.ceil(tile_s / fpc_size))
     nCols = nRows  # Assumes square tiles.
     nullVal = 255
 
-    if split_fpc:
-        flights = np.unique(flightLines)
-        numFlights = flights.size
-        fpc_flights = np.zeros((numFlights, nRows, nCols), dtype=np.float32)
-        fpcFP = np.zeros((2, nRows, nCols), dtype=np.float32)
+    x = data["X"]
+    y = data["Y"]
 
-        for f, flight in enumerate(flights):
-            idx = flightLines == flight
-            x = np.copy(data["X"][idx])
-            y = np.copy(data["Y"][idx])
-            hag = np.copy(heightAboveGround[idx])
-            numberOfReturns = data["NUMBER_OF_RETURNS"][idx]
+    numberOfReturns = data["NUMBER_OF_RETURNS"]
+    weight = 1 / numberOfReturns.astype(np.float32)
 
-            weight = 1 / numberOfReturns.astype(np.float32)
-            row, col = gridding_methods.xyToRowCol(x, y, xMin, yMax, fpc_size)
+    row, col = gridding_methods.xyToRowCol(x, y, xMin, yMax, fpc_size)
+    fpc = np.zeros((2, nRows, nCols), dtype=np.float32)
+    fpcGridding(row, col, heightAboveGround, weight, fpc, canopyThreshold)
 
-            fpcGridding(row, col, hag, weight, fpcFP, canopyThreshold)
-            canopyWeight = fpcFP[0]
-            totalWeight = fpcFP[1]
-            nullArray = totalWeight == 0
-            totalWeight[nullArray] = 1
-            fpc = 100 * (canopyWeight / totalWeight)
-            fpc[nullArray] = nullVal
-
-            fpc_flights[f] = fpc
-
-        # Calculate mean FPC of flights, ignoring no-data pixels
-        numFpc = np.sum((fpc_flights != nullVal).astype(np.uint8), axis=0)
-        nodata = (fpc_flights == nullVal).astype(np.uint8)
-        fpc_flights[nodata == 1] = 0
-        sumFpc = np.sum(fpc_flights, axis=0)
-        numFpc[numFpc == 0] = 1
-        fpc = sumFpc / numFpc
-        fpc[np.sum(nodata, axis=0) == numFlights] = nullVal
-
-    else:
-        x = data["X"]
-        y = data["Y"]
-
-        numberOfReturns = data["NUMBER_OF_RETURNS"]
-        weight = 1 / numberOfReturns.astype(np.float32)
-
-        row, col = gridding_methods.xyToRowCol(x, y, xMin, yMax, fpc_size)
-        fpc = np.zeros((2, nRows, nCols), dtype=np.float32)
-        fpcGridding(row, col, heightAboveGround, weight, fpc, canopyThreshold)
-
-        canopyWeight = fpc[0]
-        totalWeight = fpc[1]
-        nullArray = totalWeight == 0
-        totalWeight[nullArray] = 1
-        fpc = 100 * (canopyWeight / totalWeight)
-        fpc[nullArray] = nullVal
+    canopyWeight = fpc[0]
+    totalWeight = fpc[1]
+    nullArray = totalWeight == 0
+    totalWeight[nullArray] = 1
+    fpc = 100 * (canopyWeight / totalWeight)
+    fpc[nullArray] = nullVal
 
     return fpc
 

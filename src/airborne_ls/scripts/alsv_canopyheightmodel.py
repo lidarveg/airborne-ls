@@ -38,7 +38,8 @@ def getCmdargs():
         added using the alsv_addhag command.
     """)
     p.add_argument("--indir", help="Directory of LAZ files to process")
-    p.add_argument("--infile", help="Individual LAZ file to process")
+    p.add_argument("--flist", nargs="+",
+        help="One or more LAS/LAZ with file paths, separated by spaces.")
     p.add_argument("--groupMofN", nargs=2, metavar=('M', 'N'), type=int,
         help=("Use only with --indir. Divide the set of tiles to be processed into N groups, " +
               "and then process only the files in the M-th group (group numbering starts at 1). " +
@@ -85,8 +86,8 @@ def main():
     """
     cmdargs = getCmdargs()
 
-    if cmdargs.infile is not None:
-        filelist = [cmdargs.infile]
+    if cmdargs.flist is not None:
+        filelist = cmdargs.flist
     elif cmdargs.indir is not None:
         pattern = f"{cmdargs.indir}/*.laz"
         filelist = sorted(glob.glob(pattern))

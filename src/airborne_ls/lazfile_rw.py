@@ -478,6 +478,13 @@ def standardise_lasf(what, when, utmZone, projectionCode, stageCode, projectName
                 for classVal in classesToExclude:
                     good_indices = (good_indices & (data.classification != classVal))
 
+                # Check and remove overlap points in las >=1.4
+                if (data.header.version.major, data.header.version.minor) >= (1, 4):
+                    if data.header.point_format.id >= 6:
+                        # exclude overlap points
+                        if np.sum(data.overlap==1)>=1:
+                            good_indices = (good_indices & (data.overlap==0))
+
                 if np.sum(good_indices) > 0:
                     data2 = data[good_indices]
                     new_hdr = copy(data.header)

@@ -22,6 +22,12 @@ example:
         --epsg 28356 --intilesize 1000 --outtilesize 1000 --ii 'mp' \
         --project brisba --year 2014 --binsize 50.
 
+    alsv_lidar_standardisation \
+        --flist lidarveg_testing_data/Brisbane_2014_LGA_sub/file1.las
+          lidarveg_testing_data/Brisbane_2014_LGA_sub/file2.las\
+        --outdir lidarveg_testing_data/Brisbane_2014_LGA_sub/indexed_tiles/\
+        --epsg 28356 --intilesize 1000 --outtilesize 1000 --ii 'mp' \
+        --project brisba --year 2014 --binsize 50.
 """
 
 import argparse
@@ -73,7 +79,8 @@ def getCmdargs(inputargs):
     # Input and output directories
     parser.add_argument("--indir", help=("Directory containing LAS/LAZ files " +
         "to process."))
-    parser.add_argument("--infile", help="Name of a single LAS/LAZ file to process")
+    parser.add_argument("--flist", nargs="+",
+        help="One or more LAS/LAZ with file paths, separated by spaces.")
     parser.add_argument("--groupMofN", nargs=2, metavar=('M', 'N'), type=int,
         help=("Use only with --indir. Divide the set of tiles to be processed into N groups, " +
               "and then process only the files in the M-th group (group numbering starts at 1)." +
@@ -131,12 +138,12 @@ def getCmdargs(inputargs):
 
     cmdargs = parser.parse_args(inputargs)
 
-    if cmdargs.indir is not None and cmdargs.infile is not None:
-        msg = "Use either --indir or --infile, but not both"
+    if cmdargs.indir is not None and cmdargs.flist is not None:
+        msg = "Use either --indir or --flist, but not both"
         raise ValueError(msg)
 
-    if cmdargs.indir is None and cmdargs.infile is None:
-        msg = "Must supply one of --indir or --infile"
+    if cmdargs.indir is None and cmdargs.flist is None:
+        msg = "Must supply one of --indir or --flist"
         raise ValueError(msg)
 
     if cmdargs.indir is None and cmdargs.groupMofN is not None:
@@ -182,8 +189,8 @@ def run_las_standardisation(cmdargs):
     Parameters:
         cmdargs (argparse.Namespace): Parsed command-line arguments.
     """
-    if cmdargs.infile is not None:
-        infileList = [cmdargs.infile]
+    if cmdargs.flist is not None:
+        infileList = cmdargs.flist
     elif cmdargs.indir is not None:
         pattern = f"{cmdargs.indir}/*.la[sz]"
         infileList = sorted(glob.glob(pattern))

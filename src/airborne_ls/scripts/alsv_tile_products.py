@@ -78,8 +78,9 @@ def getCmdargs(inputargs):
     # Input and output directories
     parser.add_argument("--indir",
         help="Directory containing standardised, fully indexed LAZ files to process")
-    parser.add_argument("--infile",
-        help="Name of a single input standardised LAZ file to process")
+    parser.add_argument("--flist", nargs='+',
+                        help="Name of a single or multiple LAS/LAZ files to process"+
+                        " include path and space separated")
     parser.add_argument("--groupMofN", nargs=2, metavar=('M', 'N'), type=int,
         help=("Use only with --indir. Divide the set of tiles to be processed into N groups, " +
               "and then process only the files in the M-th group (group numbering starts at 1)." +
@@ -104,9 +105,6 @@ def getCmdargs(inputargs):
         help="Pixel size of the FPC layer (metres) (default=%(default)s)")
 
     # File processing options
-    parser.add_argument("--split_fpc", default=False, action=argparse.BooleanOptionalAction,
-        help=("Split flight lines for FPC calculations. This option is currently disabled, " +
-              "until we work out the wrinkles."))
     parser.add_argument("--binmargin", type=int, default=33,
         help=("Percentage of points from neighbouring bins to keep for per-bin " +
             "DEM interpolation (default=%(default)s). Smaller values will run faster, " +
@@ -123,21 +121,17 @@ def getCmdargs(inputargs):
 
     cmdargs = parser.parse_args(inputargs)
 
-    if cmdargs.indir is not None and cmdargs.infile is not None:
-        msg = "Use either --indir or --infile, but not both"
+    if cmdargs.indir is not None and cmdargs.flist is not None:
+        msg = "Use either --indir or --flist, but not both"
         raise ValueError(msg)
 
-    if cmdargs.indir is None and cmdargs.infile is None:
-        msg = "Must supply one of --indir or --infile"
+    if cmdargs.indir is None and cmdargs.flist is None:
+        msg = "Must supply one of --indir or --flist"
         raise ValueError(msg)
 
     if cmdargs.indir is None and cmdargs.groupMofN is not None:
         msg = "Using --groupMofN requires --indir"
         raise ValueError(msg)
-
-    if cmdargs.split_fpc:
-        print("Warning: The --split_fpc option is currently disabled\n")
-        cmdargs.split_fpc = False
 
     return cmdargs
 
@@ -152,8 +146,8 @@ def run_tile_products(cmdargs):
     # Check if the supplied pixel sizes are divisible
     check_divisible([cmdargs.pixsize, cmdargs.pcntile_pixsize, cmdargs.fpc_pixsize])
 
-    if cmdargs.infile is not None:
-        infilelist = [cmdargs.infile]
+    if cmdargs.flist is not None:
+        infilelist = cmdargs.flist
     elif cmdargs.indir is not None:
         pattern = f"{cmdargs.indir}/*.laz"
         infilelist = sorted(glob.glob(pattern))
@@ -432,19 +426,16 @@ def processOneBin(binRow, binCol, cmdargs, binSize, binnedData, easting, northin
                 binLeftCol_fpc = binCol * nCols_fpc
                 binTopRow_fpc = binRow * nRows_fpc
 
-                with timings.interval('flightlines'):
-                    flightlines = fpc_method.check_pts_pulses(binChunk)
                 canopyThreshold = 1.7
 
                 with timings.interval('fpc'):
                     fpc = fpc_method.doFPC(binEasting, binNorthing, binChunk,
-                        flightlines, heightAboveGround, cmdargs.fpc_pixsize,
-                        binSize, cmdargs.split_fpc, canopyThreshold)
+                        heightAboveGround, cmdargs.fpc_pixsize,
+                        binSize, canopyThreshold)
                 fpcTile[
                     binTopRow_fpc : (binTopRow_fpc + nRows_fpc),
                     binLeftCol_fpc : (binLeftCol_fpc + nCols_fpc),
                 ] = fpc
-                del flightlines
             ############################
             del chunk, binChunk
 
