@@ -131,6 +131,10 @@ def generateTestPointData(filename):
     pts.z = np.concatenate([z.flatten(), treeZ])
     pts.classification = np.concatenate([classification.flatten(), treeCl])
 
+    # An initial kludge for return counts. Hope to do better with this later on
+    pts.num_returns[:] = 1
+    pts.return_num[:] = 1
+
     pts.write(filename)
 
 

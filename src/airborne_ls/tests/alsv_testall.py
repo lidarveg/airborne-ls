@@ -114,7 +114,7 @@ def checkStandardisation(lazfile, indexedDir, testCounts, outTileSize):
         os.mkdir(indexedDir)
 
     projectName = "testpr"
-    cmd = ['alsv_lidar_standardisation', '--infile', lazfile, '--outdir', indexedDir,
+    cmd = ['alsv_lidar_standardisation', '--flist', lazfile, '--outdir', indexedDir,
            '--intilesize', f'{INPUT_TILESIZE}', '--outtilesize', f'{outTileSize}',
            '--ii', 'uk', '--project', projectName, '--year', '2025']
     ok = runCmd(cmd, testName)
