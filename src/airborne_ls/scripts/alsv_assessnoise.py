@@ -24,8 +24,9 @@ def getCmdargs():
     p.add_argument("--numneighbours", type=int, default=60,
         help="Number of neighbour points to compare with (default=%(default)s)")
     p.add_argument("--numstddev", type=float, default=10.0,
-        help=("Outliers are something, something, this many standard deviations higher than mean for " +
-              "neighbourhood (default=%(default)s)"))
+        help=("Given global mean and standard deviation of distance from neighbours, " +
+              "an outlier has its mean distance to neighbours greater than this many " +
+              "std-devs larger than global mean (default=%(default)s)"))
     p.add_argument("--noparallelread", default=False, action="store_true",
         help=("Disable laspy's parallel reading of LAS/LAZ files. By default, laspy will " +
               "try to use as many CPU cores as it can"))
