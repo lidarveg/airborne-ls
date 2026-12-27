@@ -12,9 +12,9 @@ def voxelIndices(xyz, voxelSize):
     Turn point (x, y, z) coords into voxel indices for each point
     """
     (x, y, z) = (xyz[:, 0], xyz[:, 1], xyz[:, 2])
-    gridXmin = int(x.min() / voxelSize) * voxelSize
-    gridYmin = int(y.min() / voxelSize) * voxelSize
-    gridZmin = int(z.min() / voxelSize) * voxelSize
+    gridXmin = np.floor(x.min() / voxelSize) * voxelSize
+    gridYmin = np.floor(y.min() / voxelSize) * voxelSize
+    gridZmin = np.floor(z.min() / voxelSize) * voxelSize
 
     ndx_0 = np.floor((x - gridXmin) / voxelSize).astype(np.uint32)
     ndx_1 = np.floor((y - gridYmin) / voxelSize).astype(np.uint32)
