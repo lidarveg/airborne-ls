@@ -2,6 +2,7 @@
 """
 Assess noise, using voxel-reduced data
 """
+import sys
 import argparse
 import glob
 
@@ -29,10 +30,21 @@ def getCmdargs():
               "std-devs larger than global mean (default=%(default)s)"))
     p.add_argument("--mincloudgap", type=int, default=50,
         help="Minimum Z gap to indicate cloud (metres) (default=%(default)s)")
+    p.add_argument("--writecsv", default=False, action="store_true",
+        help=("Write CSV files of the detected noise and cloud points. The CSV files are " +
+              "named as the input .las file, but with '.noise.csv' and '.cloud.csv' suffixes"))
+    p.add_argument("--reclassify", default=False, action="store_true",
+        help=("Reclassify points as noise and re-write the affected files. Default will " +
+              "not modify files"))
     p.add_argument("--noparallelread", default=False, action="store_true",
         help=("Disable laspy's parallel reading of LAS/LAZ files. By default, laspy will " +
               "try to use as many CPU cores as it can"))
     cmdargs = p.parse_args()
+
+    if not (cmdargs.reclassify or cmdargs.writecsv):
+        print("Must use either --reclassify or --writecsv, otherwise we do nothing")
+        sys.exit()
+
     return cmdargs
 
 
@@ -55,21 +67,28 @@ def main():
         (voxCoords, voxNdxLookup) = voxels.voxelReduce(xyz, cmdargs.voxelsize)
         voxOutlierMask = findStatisticalOutliers(voxCoords, cmdargs.numneighbours,
             cmdargs.numstddev)
-        # For the purposes of reporting get these as XYZ coords
-        outlierCoords = getOutlierCoords(xyz, voxNdxLookup, voxOutlierMask)
-        csvfile = filename.replace('.laz', '.noise.csv')
-        np.savetxt(csvfile, outlierCoords, fmt='%.3f', delimiter=',')
+        pointOutlierMask = voxels.convertVoxelMask(voxOutlierMask, voxNdxLookup)
+        if cmdargs.writecsv:
+            # For the purposes of reporting get these as XYZ coords
+            outlierCoords = xyz[pointOutlierMask]
+            if len(outlierCoords) > 0:
+                csvfile = filename.replace('.laz', '.noise.csv')
+                np.savetxt(csvfile, outlierCoords, fmt='%.3f', delimiter=',')
 
         voxCloudMask = findClouds(voxCoords, cmdargs.mincloudgap)
         if voxCloudMask is not None:
             # Remove cloud voxels which are already identified as outliers
             voxCloudMask = (voxCloudMask & (~voxOutlierMask))
+            pointCloudMask = voxels.convertVoxelMask(voxCloudMask, voxNdxLookup)
 
-            # For the puroses of reporting, get these as XYZ coords
-            cloudCoords = getOutlierCoords(xyz, voxNdxLookup, voxCloudMask)
-            if len(cloudCoords) > 0:
-                csvfile = filename.replace('.laz', '.cloud.csv')
-                np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
+            if cmdargs.writecsv:
+                # For the purposes of reporting, get these as XYZ coords
+                cloudCoords = xyz[pointCloudMask]
+                if len(cloudCoords) > 0:
+                    csvfile = filename.replace('.laz', '.cloud.csv')
+                    np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
+        else:
+            pointCloudMask = None
 
 
 def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
@@ -132,15 +151,6 @@ def findClouds(xyz, gap_threshold):
                 cloudMask = (xyz[:, 2] > z_threshold)
 
     return cloudMask
-
-
-def getOutlierCoords(xyz, voxNdxLookup, voxOutlierMask):
-    """
-    Get the point coordinates of all outliers identified by the voxel outlier mask
-    """
-    pointOutlierMask = voxels.convertVoxelMask(voxOutlierMask, voxNdxLookup)
-    outlierCoords = xyz[pointOutlierMask]
-    return outlierCoords
 
 
 if __name__ == "__main__":
