@@ -55,15 +55,21 @@ def main():
         (voxCoords, voxNdxLookup) = voxels.voxelReduce(xyz, cmdargs.voxelsize)
         voxOutlierMask = findStatisticalOutliers(voxCoords, cmdargs.numneighbours,
             cmdargs.numstddev)
+        # For the purposes of reporting get these as XYZ coords
         outlierCoords = getOutlierCoords(xyz, voxNdxLookup, voxOutlierMask)
         csvfile = filename.replace('.laz', '.noise.csv')
         np.savetxt(csvfile, outlierCoords, fmt='%.3f', delimiter=',')
 
         voxCloudMask = findClouds(voxCoords, cmdargs.mincloudgap)
-        cloudCoords = getOutlierCoords(xyz, voxNdxLookup, voxCloudMask)
-        if len(cloudCoords) > 0:
-            csvfile = filename.replace('.laz', '.cloud.csv')
-            np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
+        if voxCloudMask is not None:
+            # Remove cloud voxels which are already identified as outliers
+            voxCloudMask = (voxCloudMask & (~voxOutlierMask))
+
+            # For the puroses of reporting, get these as XYZ coords
+            cloudCoords = getOutlierCoords(xyz, voxNdxLookup, voxCloudMask)
+            if len(cloudCoords) > 0:
+                csvfile = filename.replace('.laz', '.cloud.csv')
+                np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
 
 
 def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
@@ -106,8 +112,8 @@ def findClouds(xyz, gap_threshold):
     z_sorted = np.sort(xyz[:, 2])
     gaps = np.diff(z_sorted)
 
-    # An empty cloud mask, for if we don't find any cloud
-    cloudMask = np.array([], dtype=bool)
+    # If we don't find any cloud
+    cloudMask = None
 
     largeGapsMask = (gaps > gap_threshold)
     large_gaps = gaps[largeGapsMask]
