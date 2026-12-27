@@ -27,6 +27,8 @@ def getCmdargs():
         help=("Given global mean and standard deviation of distance from neighbours, " +
               "an outlier has its mean distance to neighbours greater than this many " +
               "std-devs larger than global mean (default=%(default)s)"))
+    p.add_argument("--mincloudgap", type=int, default=50,
+        help="Minimum Z gap to indicate cloud (metres) (default=%(default)s)")
     p.add_argument("--noparallelread", default=False, action="store_true",
         help=("Disable laspy's parallel reading of LAS/LAZ files. By default, laspy will " +
               "try to use as many CPU cores as it can"))
@@ -51,14 +53,20 @@ def main():
         data = laspy.read(filename, laz_backend=laspyBackend)
         xyz = data.xyz
         (voxCoords, voxNdxLookup) = voxels.voxelReduce(xyz, cmdargs.voxelsize)
-        voxOutlierMask = findStatisticalOutliers(voxCoords, numNeighbours=cmdargs.numneighbours,
-            numStdDev=cmdargs.numstddev)
+        voxOutlierMask = findStatisticalOutliers(voxCoords, cmdargs.numneighbours,
+            cmdargs.numstddev)
         outlierCoords = getOutlierCoords(xyz, voxNdxLookup, voxOutlierMask)
         csvfile = filename.replace('.laz', '.noise.csv')
         np.savetxt(csvfile, outlierCoords, fmt='%.3f', delimiter=',')
 
+        voxCloudMask = findClouds(voxCoords, cmdargs.mincloudgap)
+        cloudCoords = getOutlierCoords(xyz, voxNdxLookup, voxCloudMask)
+        if len(cloudCoords) > 0:
+            csvfile = filename.replace('.laz', '.cloud.csv')
+            np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
 
-def findStatisticalOutliers(xyz, numNeighbours=20, numStdDev=3.0):
+
+def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
     """
     Mimics Open3D remove_statistical_outlier()
 
@@ -74,7 +82,7 @@ def findStatisticalOutliers(xyz, numNeighbours=20, numStdDev=3.0):
     """
     tree = KDTree(xyz)
 
-    # First neighbor is the point itself
+    # First neighbour is the point itself
     distances, _ = tree.query(xyz, k=numNeighbours + 1)
     distances = distances[:, 1:]
 
@@ -87,6 +95,37 @@ def findStatisticalOutliers(xyz, numNeighbours=20, numStdDev=3.0):
     outlierMask = (mean_distances > threshold)
 
     return outlierMask
+
+
+def findClouds(xyz, gap_threshold):
+    """
+    Detect possible cloud points by finding large gaps in the
+    elevation distribution. Returns a boolean mask of cloud points
+    or None if no cloud layer is detected.
+    """
+    z_sorted = np.sort(xyz[:, 2])
+    gaps = np.diff(z_sorted)
+
+    # An empty cloud mask, for if we don't find any cloud
+    cloudMask = np.array([], dtype=bool)
+
+    largeGapsMask = (gaps > gap_threshold)
+    large_gaps = gaps[largeGapsMask]
+    if large_gaps.size > 0:
+        median_Z = np.median(z_sorted)
+
+        # The indexes of the large gaps
+        idx = np.where(largeGapsMask)[0]
+        if idx.size > 0:
+            # The Z value of the point at the top of the first large gap
+            z_threshold = z_sorted[idx[0] + 1]
+
+            if z_threshold > median_Z:
+                # We are reasonably confident we actually have cloud, so make a mask of
+                # those points
+                cloudMask = (xyz[:, 2] > z_threshold)
+
+    return cloudMask
 
 
 def getOutlierCoords(xyz, voxNdxLookup, voxOutlierMask):
