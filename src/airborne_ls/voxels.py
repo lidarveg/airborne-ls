@@ -74,7 +74,7 @@ def makeVoxLookup(voxNdx, voxNdxUnique):
 
 
 @njit
-def convertVoxelMask(voxelMask, voxNdxLookup):
+def voxelMaskToPointMask(voxelMask, voxNdxLookup):
     """
     Convert the given voxel-level boolean mask to a point-level one
     """

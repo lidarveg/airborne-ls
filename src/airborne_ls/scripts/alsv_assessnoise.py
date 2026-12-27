@@ -74,7 +74,7 @@ def main():
         (voxCoords, voxNdxLookup) = voxels.voxelReduce(xyz, cmdargs.voxelsize)
         voxOutlierMask = findStatisticalOutliers(voxCoords, cmdargs.numneighbours,
             cmdargs.numstddev)
-        pointOutlierMask = voxels.convertVoxelMask(voxOutlierMask, voxNdxLookup)
+        pointOutlierMask = voxels.voxelMaskToPointMask(voxOutlierMask, voxNdxLookup)
         pointOutlierMask = (pointOutlierMask & ~isNoise)
         if cmdargs.writecsv:
             # For the purposes of reporting get these as XYZ coords
@@ -87,7 +87,7 @@ def main():
         if voxCloudMask is not None:
             # Remove cloud voxels which are already identified as outliers
             voxCloudMask = (voxCloudMask & (~voxOutlierMask))
-            pointCloudMask = voxels.convertVoxelMask(voxCloudMask, voxNdxLookup)
+            pointCloudMask = voxels.voxelMaskToPointMask(voxCloudMask, voxNdxLookup)
             pointCloudMask = (pointCloudMask & ~isNoise)
 
             if cmdargs.writecsv:
