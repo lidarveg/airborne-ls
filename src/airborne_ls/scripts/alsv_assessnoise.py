@@ -20,7 +20,7 @@ def getCmdargs():
     Get command line arguments
     """
     p = argparse.ArgumentParser(description="""
-        Detect, and possibly correct, noise in the input LAZ files
+        Detect noise in the input LAZ files, and optionally reclassify it
         """)
     p.add_argument("--indir", help="Directory of LAZ files to process")
     p.add_argument("--flist", nargs='+', help="Individual LAZ file(s) to process")
