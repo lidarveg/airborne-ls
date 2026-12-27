@@ -19,7 +19,9 @@ def getCmdargs():
     """
     Get command line arguments
     """
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(description="""
+        Detect, and possibly correct, noise in the input LAZ files
+        """)
     p.add_argument("--indir", help="Directory of LAZ files to process")
     p.add_argument("--flist", nargs='+', help="Individual LAZ file(s) to process")
     p.add_argument("--voxelsize", type=float, default=2.0,
@@ -65,11 +67,15 @@ def main():
     for filename in filelist:
         print(filename)
         data = laspy.read(filename, laz_backend=laspyBackend)
+        # Don't reclassify things which are already noise
+        isNoise = ((data.classification == const.PTCLASS_NOISE_LOWPOINT) |
+                   (data.classification == const.PTCLASS_NOISE_HIGHPOINT))
         xyz = data.xyz
         (voxCoords, voxNdxLookup) = voxels.voxelReduce(xyz, cmdargs.voxelsize)
         voxOutlierMask = findStatisticalOutliers(voxCoords, cmdargs.numneighbours,
             cmdargs.numstddev)
         pointOutlierMask = voxels.convertVoxelMask(voxOutlierMask, voxNdxLookup)
+        pointOutlierMask = (pointOutlierMask & ~isNoise)
         if cmdargs.writecsv:
             # For the purposes of reporting get these as XYZ coords
             outlierCoords = xyz[pointOutlierMask]
@@ -82,6 +88,7 @@ def main():
             # Remove cloud voxels which are already identified as outliers
             voxCloudMask = (voxCloudMask & (~voxOutlierMask))
             pointCloudMask = voxels.convertVoxelMask(voxCloudMask, voxNdxLookup)
+            pointCloudMask = (pointCloudMask & ~isNoise)
 
             if cmdargs.writecsv:
                 # For the purposes of reporting, get these as XYZ coords
@@ -93,15 +100,17 @@ def main():
             pointCloudMask = None
 
         if cmdargs.reclassify:
-            allNoiseMask = pointOutlierMask
+            reclassifyMask = pointOutlierMask
             if pointCloudMask is not None:
-                allNoiseMask = allNoiseMask | pointCloudMask
-            data.classification[allNoiseMask] = const.PTCLASS_NOISE_HIGHPOINT
-            dirname = os.path.dirname(filename)
-            (fd, tmpfilename) = tempfile.mkstemp(prefix='alsv_tmp_', suffix='.laz', dir=dirname)
-            os.close(fd)
-            data.write(tmpfilename, laz_backend=laspyBackend)
-            os.replace(tmpfilename, filename)
+                reclassifyMask = reclassifyMask | pointCloudMask
+
+            if np.count_nonzero(reclassifyMask) > 0:
+                data.classification[reclassifyMask] = const.PTCLASS_NOISE_HIGHPOINT
+                dirname = os.path.dirname(filename)
+                (fd, tmpfilename) = tempfile.mkstemp(prefix='alsv_tmp_', suffix='.laz', dir=dirname)
+                os.close(fd)
+                data.write(tmpfilename, laz_backend=laspyBackend)
+                os.replace(tmpfilename, filename)
 
 
 def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
