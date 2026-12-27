@@ -3,14 +3,16 @@
 Assess noise, using voxel-reduced data
 """
 import sys
+import os
 import argparse
 import glob
+import tempfile
 
 import numpy as np
 import laspy
 from scipy.spatial import KDTree
 
-from airborne_ls import lazfile_rw, voxels
+from airborne_ls import lazfile_rw, voxels, const
 
 
 def getCmdargs():
@@ -89,6 +91,17 @@ def main():
                     np.savetxt(csvfile, cloudCoords, fmt='%.3f', delimiter=',')
         else:
             pointCloudMask = None
+
+        if cmdargs.reclassify:
+            allNoiseMask = pointOutlierMask
+            if pointCloudMask is not None:
+                allNoiseMask = allNoiseMask | pointCloudMask
+            data.classification[allNoiseMask] = const.PTCLASS_NOISE_HIGHPOINT
+            dirname = os.path.dirname(filename)
+            (fd, tmpfilename) = tempfile.mkstemp(prefix='alsv_tmp_', suffix='.laz', dir=dirname)
+            os.close(fd)
+            data.write(tmpfilename, laz_backend=laspyBackend)
+            os.replace(tmpfilename, filename)
 
 
 def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
