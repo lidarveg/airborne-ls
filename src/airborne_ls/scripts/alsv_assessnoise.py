@@ -36,7 +36,8 @@ def getCmdargs():
         help="Minimum Z gap to indicate cloud (metres) (default=%(default)s)")
     p.add_argument("--writecsv", default=False, action="store_true",
         help=("Write CSV files of the detected noise and cloud points. The CSV files are " +
-              "named as the input .las file, but with '.noise.csv' and '.cloud.csv' suffixes"))
+              "named as the input .las file, but with '.noise.csv' and '.cloud.csv' suffixes. " +
+              "Default will just report noise & cloud counts to stdout"))
     p.add_argument("--reclassify", default=False, action="store_true",
         help=("Reclassify points as noise and re-write the affected files. Default will " +
               "not modify files"))
@@ -44,10 +45,6 @@ def getCmdargs():
         help=("Disable laspy's parallel reading of LAS/LAZ files. By default, laspy will " +
               "try to use as many CPU cores as it can"))
     cmdargs = p.parse_args()
-
-    if not (cmdargs.reclassify or cmdargs.writecsv):
-        print("Must use either --reclassify or --writecsv, otherwise we do nothing")
-        sys.exit()
 
     return cmdargs
 
@@ -112,6 +109,8 @@ def main():
                 data.write(tmpfilename, laz_backend=laspyBackend)
                 os.replace(tmpfilename, filename)
 
+        simpleReport(pointOutlierMask, pointCloudMask)
+
 
 def findStatisticalOutliers(xyz, numNeighbours, numStdDev):
     """
@@ -173,6 +172,18 @@ def findClouds(xyz, gap_threshold):
                 cloudMask = (xyz[:, 2] > z_threshold)
 
     return cloudMask
+
+
+def simpleReport(pointOutlierMask, pointCloudMask):
+    """
+    Print a simple report to stdout
+    """
+    numNoise = np.count_nonzero(pointOutlierMask)
+    numCloud = np.count_nonzero(pointCloudMask)
+    if numNoise > 0:
+        print(f"Found {numNoise} noise points")
+    if numCloud > 0:
+        print(f"Found {numCloud} cloud points")
 
 
 if __name__ == "__main__":
