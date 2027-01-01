@@ -2,7 +2,6 @@
 """
 Assess noise, using voxel-reduced data
 """
-import sys
 import os
 import argparse
 import glob
